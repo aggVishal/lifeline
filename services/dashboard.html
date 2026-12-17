@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lifeline · identity vital signs</title>
+<link rel="icon" id="favicon" href="data:,">
+<style>
+:root{--bg:#04070b;--panel:#0a1017;--line:#17212c;--ink:#dbe4ec;--muted:#7a8897;--green:#3dff8f;--cyan:#3ad7ff;--amber:#ffb01f;--red:#ff3b4a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:17px;letter-spacing:.02em}
+.brand i{font-style:normal;color:var(--green)}
+.tag{color:var(--muted);font-size:13px}
+.logo{width:30px;height:30px}
+.status{display:inline-flex;align-items:center;gap:8px;margin-left:10px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.04em;background:rgba(61,255,143,.1);color:var(--green);border:1px solid rgba(61,255,143,.25)}
+.status .sdot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:pulse 1.6s ease-in-out infinite}
+.status.bad{background:rgba(255,59,74,.12);color:var(--red);border-color:rgba(255,59,74,.35)}
+@keyframes pulse{50%{opacity:.3}}
+header{position:sticky;top:0;z-index:5;background:rgba(4,7,11,.85);backdrop-filter:blur(10px)}
+.card{transition:border-color .2s}.card:hover{border-color:#24323f}
+header .right{margin-left:auto;display:flex;gap:16px;font-size:13px}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+main{max-width:1280px;margin:18px auto 40px;padding:0 20px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ---------- monitor ---------- */
+.monitor{background:#000;border:1px solid #1a2633;border-radius:16px;overflow:hidden;transition:border-color .3s}
+.monitor.alarm{border-color:var(--red);animation:alarm 1.2s ease-in-out infinite}
+@keyframes alarm{50%{box-shadow:0 0 0 1px var(--red),0 0 46px rgba(255,59,74,.35)}}
+.mbar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #111a24;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.mbar .title{color:var(--ink);font-weight:700;font-size:12px}
+.mbar .spacer{flex:1}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);display:inline-block}
+.dot.off{background:var(--red);box-shadow:0 0 10px var(--red)}
+.seg{display:flex;border:1px solid #223041;border-radius:7px;overflow:hidden}
+.seg button,.tbtn{background:transparent;color:var(--muted);border:0;padding:5px 10px;font:600 11px ui-sans-serif,system-ui;letter-spacing:.06em;cursor:pointer}
+.seg button+button{border-left:1px solid #223041}
+.seg button.on,.tbtn.on{background:#13202d;color:var(--ink)}
+.tbtn{border:1px solid #223041;border-radius:7px}
+.mbody{display:grid;grid-template-columns:1fr 260px}
+.strip{position:relative;cursor:crosshair;min-height:380px}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.vitals{border-left:1px solid #111a24;display:grid;grid-template-rows:repeat(4,1fr)}
+.vital{padding:10px 16px;border-bottom:1px solid #111a24;display:flex;flex-direction:column;justify-content:center}
+.vital:last-child{border-bottom:0}
+.vital .k{font-size:10px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;display:flex;justify-content:space-between}
+.vital .v{font:700 38px/1.05 ui-monospace,SFMono-Regular,Menlo,monospace;margin:2px 0}
+.vital .v small{font-size:14px;font-weight:600;margin-left:4px;opacity:.7}
+.vital .s{font-size:12px;color:var(--muted)}
+.blink{animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:.25}}
+.tip{position:absolute;pointer-events:none;background:rgba(8,13,20,.96);border:1px solid #2a3a4d;border-radius:8px;padding:8px 11px;font-size:12px;display:none;white-space:nowrap;z-index:2;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tip b{color:#fff}
+.legend{display:flex;gap:16px;padding:8px 14px;border-top:1px solid #111a24;font-size:11px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+
+/* ---------- lower panels ---------- */
+.row{display:grid;grid-template-columns:330px 1fr;gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{font-size:12px;margin:0 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat{font:700 30px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace}
+.stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+button.big{width:100%;border:0;border-radius:10px;padding:12px;font:700 14px ui-sans-serif,system-ui;cursor:pointer;color:#fff;background:var(--red)}
+button.big.restore{background:#13804b}
+.autorow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.autorow b{font-size:14px}.autorow p{margin:3px 0 0;font-size:12px;color:var(--muted);max-width:30ch}
+.switch{flex:none;width:52px;height:30px;border-radius:999px;border:0;background:#2a3644;position:relative;cursor:pointer;transition:background .2s}
+.switch span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch[aria-checked=true]{background:var(--green)}.switch[aria-checked=true] span{transform:translateX(22px)}
+.approve{display:flex;align-items:center;gap:18px;justify-content:space-between;background:rgba(255,176,31,.12);border:1px solid var(--amber);border-radius:14px;padding:16px 20px;margin-bottom:16px;animation:pend 1.6s ease-in-out infinite}
+.approve[hidden]{display:none}
+@keyframes pend{50%{box-shadow:0 0 0 1px var(--amber),0 0 30px rgba(255,176,31,.25)}}
+.approve-text{display:flex;flex-direction:column;gap:2px}.approve-text b{color:var(--amber);font-size:15px}.approve-text span{font-size:13px;color:var(--ink)}
+.approve-btn{flex:none;border:0;border-radius:10px;padding:12px 18px;font:700 14px ui-sans-serif,system-ui;background:var(--amber);color:#1a1200;cursor:pointer}
+.monitor.pending{border-color:var(--amber)}
+select,.ghost{background:#0f1822;color:var(--ink);border:1px solid #223041;border-radius:7px;padding:6px 8px;font-size:13px}
+.ghost{cursor:pointer}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+td.muted{color:var(--muted)}
+.muted-s{color:var(--muted);font-size:12px}
+.grp-map{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.grp-card{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--muted)}
+.grp-card b{color:var(--ink);display:block;font-size:13px;margin-bottom:2px}
+.app-chip{display:inline-block;font-size:11px;border-radius:999px;padding:0 8px;margin:0 3px 3px 0;background:rgba(61,255,143,.1);color:var(--green);border:1px solid rgba(61,255,143,.3)}
+.grp{display:inline-block;font-size:11px;border:1px solid #2a3a4d;border-radius:999px;padding:0 8px;margin:0 3px 3px 0;color:#b8c4d0}
+.ev{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#13202d}
+.ev.red{background:rgba(255,59,74,.15);color:var(--red)}.ev.green{background:rgba(61,255,143,.12);color:var(--green)}.ev.amber{background:rgba(255,176,31,.13);color:var(--amber)}
+@media(max-width:900px){.mbody{grid-template-columns:1fr}.vitals{border-left:0;border-top:1px solid #111a24;grid-template-columns:1fr 1fr;grid-template-rows:auto}.row{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b1a12"/><path d="M3 17h7l2.5-6 4 12 3-9 2 3H29" fill="none" stroke="#3dff8f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <span class="brand">Life<i>line</i></span><span class="tag">identity vital signs</span>
+  <span class="status" id="hStatus"><span class="sdot"></span><span id="hStatusText">Connecting…</span></span>
+  <div class="right"><span id="appLinks"></span><a id="inboxLink" href="#" style="display:none">Offline code log ↗</a></div>
+</header>
+<main>
+  <div class="approve" id="approve" hidden role="alert">
+    <div class="approve-text"><b id="apTitle">PingOne is failing its health checks</b>
+      <span id="apSub">Customers are still on PingOne. Approve the switch to move new sign-ins to the backup servers.</span></div>
+    <button class="approve-btn" id="approveBtn">Switch to backup servers</button>
+  </div>
+  <div class="monitor" id="monitor">
+    <div class="mbar">
+      <span class="dot" id="liveDot"></span><span class="title" id="mTitle">Primary IdP</span>
+      <span id="mSub"></span>
+      <span class="spacer"></span>
+      <div class="seg" id="winSeg">
+        <button data-w="30000">30s</button><button data-w="60000" class="on">1m</button><button data-w="120000">2m</button><button data-w="300000">5m</button>
+      </div>
+      <button class="tbtn" id="pauseBtn" title="Freeze the trace (space)">Freeze</button>
+      <button class="tbtn" id="soundBtn" title="Beep on every health check">Sound off</button>
+    </div>
+    <div class="mbody">
+      <div class="strip" id="strip"><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>
+      <div class="vitals">
+        <div class="vital"><div class="k"><span>Sign-in mode</span><span id="modeAge"></span></div><div class="v" id="vMode">—</div><div class="s" id="sMode"></div></div>
+        <div class="vital"><div class="k"><span>Latency</span><span>ms</span></div><div class="v" id="vLat" style="color:var(--green)">—</div><div class="s" id="sLat"></div></div>
+        <div class="vital"><div class="k"><span>Uptime</span><span id="upWin"></span></div><div class="v" id="vUp" style="color:var(--green)">—</div><div class="s" id="sUp"></div></div>
+        <div class="vital"><div class="k"><span>Customers online</span></div><div class="v" id="vCust" style="color:var(--cyan)">—</div><div class="s" id="sCust"></div></div>
+      </div>
+    </div>
+    <div class="legend">
+      <span style="--c:var(--green)">Health check OK (taller = faster)</span>
+      <span style="--c:var(--amber)">Slow (&gt; 800 ms)</span>
+      <span style="--c:var(--red)">Failed</span>
+      <span style="--c:var(--cyan)">Customers signed in</span>
+      <span style="--c:var(--amber)">Customers kept alive by Lifeline</span>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>Controls</h2>
+      <div class="autorow">
+        <div><b>Automatic failover</b><p id="autoDesc">…</p></div>
+        <button class="switch" id="autoSw" role="switch" aria-checked="false" aria-label="Automatic failover"><span></span></button>
+      </div>
+      <button class="big" id="chaosBtn">Pull the plug on Ping</button>
+      <div class="ctl">Override
+        <select id="ovr" aria-label="Sign-in override"><option value="AUTO">None</option><option value="NORMAL">Force PingOne</option><option value="OUTAGE">Force backup</option></select>
+        <button class="ghost" id="syncBtn">Sync users</button>
+      </div>
+      <div class="ctl" id="syncInfo"></div>
+    </div>
+    <div class="card">
+      <h2>Since start</h2>
+      <div class="stats">
+        <div><div class="stat" id="sGrace">0</div><div class="stat-label">Sessions kept alive</div></div>
+        <div><div class="stat" id="sBackup">0</div><div class="stat-label">Backup sign-ins</div></div>
+        <div><div class="stat" id="sBlocked">0</div><div class="stat-label">Codes emailed</div></div>
+        <div><div class="stat" id="sSignup">0</div><div class="stat-label">Unknown emails refused</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap"><h2>Backup directory</h2><span class="muted-s" id="notifyInfo"></span></div>
+    <table><thead><tr><th>Customer</th><th>Backup email (codes go here)</th><th>Groups</th><th>Can sign in to</th><th>Status</th></tr></thead><tbody id="dirRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table>
+    <div class="grp-map" id="grpMap"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Event log</h2>
+    <table><thead><tr><th style="width:110px">Time</th><th style="width:120px">Source</th><th style="width:170px">Event</th><th>Detail</th></tr></thead><tbody id="log"></tbody></table>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const C = { green: css('--green'), cyan: css('--cyan'), amber: css('--amber'), red: css('--red'), grey: '#3a4652' };
+const SLOW_MS = 800;
+
+let S = null;            // latest /api/state
+let clockOffset = 0;     // server time - browser time
+let windowMs = 60000;
+let frozenAt = null;     // server time the trace was frozen at
+let hover = null;        // {x, y} in CSS px
+let lastProbeSeen = 0;
+let sound = false;
+
+// ------------------------------------------------------------------ data
+async function poll() {
+  try {
+    const t0 = Date.now();
+    const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
+    clockOffset = s.now - (t0 + Date.now()) / 2;
+    S = s;
+    onNewProbes();
+    renderPanels();
+    $('liveDot').classList.remove('off');
+  } catch { $('liveDot').classList.add('off'); }
+}
+setInterval(poll, 500);
+poll();
+
+// Backup directory panel (refreshed every 5 s).
+let DIR = null;
+async function loadDirectory() {
+  try {
+    DIR = await (await fetch('/api/directory', { cache: 'no-store' })).json();
+    if (DIR.error) throw new Error(DIR.error);
+    $('notifyInfo').textContent = 'Codes sent by: ' + DIR.notifications.describe;
+    $('dirRows').innerHTML = DIR.users.map((u) => '<tr><td><b>' + esc(u.name) + '</b><div class="muted-s">' + esc(u.email) + '</div></td>'
+      + '<td class="mono">' + (u.backupEmail ? esc(u.backupEmail) : '<span style="color:var(--amber)">none on file</span>') + '</td>'
+      + '<td>' + (u.groups.length ? u.groups.map((g) => '<span class="grp">' + esc(g) + '</span>').join('') : '<span class="muted-s">—</span>') + '</td>'
+      + '<td>' + ((u.apps || []).length ? u.apps.map((a) => '<span class="app-chip">' + esc(DIR.apps[a] || a) + '</span>').join('') : '<span class="muted-s">no apps</span>') + '</td>'
+      + '<td class="muted">' + esc(u.status) + '</td></tr>').join('');
+    $('grpMap').innerHTML = DIR.groups.map((g) => '<div class="grp-card"><b>' + esc(g.name) + '</b>' + esc(g.id) + ' · ' + g.members + ' member' + (g.members === 1 ? '' : 's') + '<div style="margin-top:5px">'
+      + (g.apps.length ? g.apps.map((a) => '<span class="app-chip">' + esc(DIR.apps[a] || a) + '</span>').join('') : '<span class="muted-s">no apps</span>') + '</div></div>').join('');
+  } catch (e) { $('dirRows').innerHTML = '<tr><td colspan="5" class="muted">Backup sign-in service not reachable</td></tr>'; }
+}
+loadDirectory(); setInterval(loadDirectory, 5000);
+
+const serverNow = () => Date.now() + clockOffset;
+const viewNow = () => frozenAt ?? serverNow();
+const probesAsc = () => (S ? [...S.probes].reverse() : []);
+
+// Customers online (de-duplicated across apps by the control plane): [{at, active, grace, low}] ascending.
+function customersAsc() { return S ? [...(S.customers || [])].reverse() : []; }
+
+// Mode periods for shading: [{from, to, mode}]
+function modePeriods(t0, t1) {
+  if (!S) return [];
+  const changes = S.events.filter((e) => e.type === 'mode_change').map((e) => ({ at: Date.parse(e.at), to: e.detail.to, from: e.detail.from })).reverse();
+  const out = [];
+  let cur = changes.length ? changes[0].from : S.mode;
+  let start = -Infinity;
+  for (const c of changes) { out.push({ from: start, to: c.at, mode: cur }); cur = c.to; start = c.at; }
+  out.push({ from: start, to: Infinity, mode: S.mode });
+  return out.filter((p) => p.to > t0 && p.from < t1);
+}
+
+// ------------------------------------------------------------------ sound
+let actx = null;
+function tone(freq, ms, gain = 0.05, when = 0) {
+  if (!sound) return;
+  actx ||= new AudioContext();
+  const o = actx.createOscillator(); const g = actx.createGain();
+  o.type = 'sine'; o.frequency.value = freq;
+  const t = actx.currentTime + when;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
+}
+function onNewProbes() {
+  const newest = S.probes[0];
+  if (!newest || newest.at <= lastProbeSeen) return;
+  const first = lastProbeSeen === 0;
+  lastProbeSeen = newest.at;
+  if (first || frozenAt) return;
+  favPulse = Date.now();
+  if (newest.ok) tone(newest.ms > SLOW_MS ? 660 : 980, 80);
+  else { tone(520, 220, 0.06); tone(390, 260, 0.06, 0.25); } // alarm
+}
+
+// ------------------------------------------------------------------ canvas
+const cv = $('cv'); const ctx = cv.getContext('2d');
+function resize() {
+  const r = cv.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+new ResizeObserver(resize).observe($('strip')); resize();
+
+const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s));
+// One heartbeat (P-QRS-T) as a function of pixel distance from the R peak.
+function beat(d, k) {
+  d /= k;
+  return 0.13 * gauss(d + 15, 3.2) - 0.14 * gauss(d + 3.2, 1.1) + gauss(d, 1.25) - 0.3 * gauss(d - 3.4, 1.3) + 0.24 * gauss(d - 15, 4.2);
+}
+// A pulse-oximeter style wave, period 1, for the customers trace.
+function pleth(p) {
+  p -= Math.floor(p);
+  return Math.exp(-((p - 0.18) ** 2) / 0.004) * 0.95 + Math.exp(-((p - 0.45) ** 2) / 0.012) * 0.42;
+}
+
+function geometry() {
+  const W = cv.clientWidth, H = cv.clientHeight;
+  const axisH = 22, gap = 14;
+  const ch1 = { top: 8, h: Math.round((H - axisH - gap) * 0.6) };
+  const ch2 = { top: ch1.top + ch1.h + gap, h: H - axisH - gap - ch1.h - 8 };
+  return { W, H, axisH, ch1, ch2 };
+}
+
+function draw() {
+  requestAnimationFrame(draw);
+  const g = geometry(); const { W, H, ch1, ch2 } = g;
+  ctx.clearRect(0, 0, W, H);
+  const t1 = viewNow(); const t0 = t1 - windowMs;
+  const X = (t) => ((t - t0) / windowMs) * W;
+  const T = (x) => t0 + (x / W) * windowMs;
+
+  // grid
+  ctx.lineWidth = 1;
+  for (let x = W; x > 0; x -= 10) { ctx.strokeStyle = (Math.round((W - x) / 10) % 5 === 0) ? '#0f2a1d' : '#081a12'; ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H - g.axisH); ctx.stroke(); }
+  for (let y = 0; y < H - g.axisH; y += 10) { ctx.strokeStyle = (y / 10) % 5 === 0 ? '#0f2a1d' : '#081a12'; ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
+
+  if (!S) return;
+
+  // outage shading
+  for (const p of modePeriods(t0, t1)) {
+    if (p.mode !== 'OUTAGE') continue;
+    const a = Math.max(0, X(p.from)), b = Math.min(W, X(Math.min(p.to, t1)));
+    ctx.fillStyle = 'rgba(255,59,74,0.10)';
+    ctx.fillRect(a, 0, b - a, H - g.axisH);
+  }
+
+  drawHeart(ch1, W, X, T, t1);
+  drawCustomers(ch2, W, X, T, t1);
+  drawMarkers(g, X, t0, t1);
+  drawAxis(g, X, t1);
+  drawHover(g, X, T);
+
+  // channel labels
+  ctx.font = '600 11px ui-sans-serif,system-ui'; ctx.textBaseline = 'top';
+  ctx.fillStyle = C.green; ctx.fillText('PRIMARY IdP HEALTH · ' + S.primary.label.toUpperCase(), 10, ch1.top + 4);
+  ctx.fillStyle = C.cyan; ctx.fillText('CUSTOMERS ONLINE', 10, ch2.top + 4);
+
+  const alarm = S.mode === 'OUTAGE' ? ['NO PULSE FROM ' + S.primary.label.toUpperCase() + ' · SIGN-IN ON BACKUP', C.red]
+    : S.pendingFailover ? ['NO PULSE FROM ' + S.primary.label.toUpperCase() + ' · WAITING FOR APPROVAL TO FAIL OVER', C.amber] : null;
+  if (alarm && Math.floor(Date.now() / 600) % 2 === 0) {
+    ctx.font = '800 15px ui-sans-serif,system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = alarm[1];
+    ctx.fillText(alarm[0], W / 2, ch1.top + 6);
+    ctx.textAlign = 'left';
+  }
+  if (frozenAt) {
+    ctx.font = '700 12px ui-sans-serif,system-ui'; ctx.fillStyle = '#9fb0c2'; ctx.textAlign = 'right';
+    ctx.fillText('FROZEN · press space to resume', W - 10, ch1.top + 4); ctx.textAlign = 'left';
+  }
+}
+
+function strokeRuns(points, colorAt) {
+  // points: [{x, y}] per pixel; draws contiguous runs that share a color, with phosphor glow.
+  let i = 0;
+  while (i < points.length - 1) {
+    const col = colorAt(i);
+    ctx.beginPath(); ctx.moveTo(points[i].x, points[i].y);
+    let j = i + 1;
+    while (j < points.length && colorAt(j) === col) { ctx.lineTo(points[j].x, points[j].y); j++; }
+    if (j < points.length) ctx.lineTo(points[j].x, points[j].y);
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.stroke();
+    i = j;
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawHeart(ch, W, X, T, t1) {
+  const probes = probesAsc();
+  const mid = ch.top + ch.h * 0.62;
+  const amp = ch.h * 0.5;
+  const ys = new Float32Array(Math.ceil(W) + 1);
+  const spacing = (S.config.probeMs / windowMs) * W;
+  const k = Math.max(0.3, Math.min(1, spacing / 46));
+  for (const p of probes) {
+    if (!p.ok) continue;
+    const cx = X(p.at + p.ms);
+    if (cx < -40 || cx > W + 40) continue;
+    const A = Math.max(0.35, Math.min(1, 1 - (p.ms - 60) / 1600));
+    for (let x = Math.max(0, Math.floor(cx - 40 * k)); x <= Math.min(W, Math.ceil(cx + 40 * k)); x++) ys[x] += beat(x - cx, k) * A;
+  }
+  // colour per pixel = status of the latest probe at or before that time
+  const cols = new Array(ys.length);
+  let pi = -1;
+  for (let x = 0; x < ys.length; x++) {
+    const t = T(x);
+    while (pi + 1 < probes.length && probes[pi + 1].at + (probes[pi + 1].ms || 0) <= t) pi++;
+    const p = probes[pi];
+    cols[x] = !p ? C.grey : !p.ok ? C.red : p.ms > SLOW_MS ? C.amber : C.green;
+  }
+  const endX = Math.min(W, X(t1));
+  const pts = [];
+  for (let x = 0; x <= endX; x++) {
+    let y = ys[x];
+    if (cols[x] === C.red) y += (Math.sin(x * 1.7 + Date.now() / 90) * 0.012); // faint flatline noise
+    pts.push({ x, y: mid - y * amp });
+  }
+  strokeRuns(pts, (i) => cols[i]);
+  // pen head
+  const last = pts[pts.length - 1];
+  if (last && !frozenAt) {
+    ctx.fillStyle = cols[pts.length - 1]; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(last.x - 2, last.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  }
+}
+
+function drawCustomers(ch, W, X, T, t1) {
+  const samples = customersAsc();
+  const mid = ch.top + ch.h * 0.7;
+  const endX = Math.min(W, X(t1));
+  const pts = [], cols = [];
+  let si = -1;
+  for (let x = 0; x <= endX; x++) {
+    const t = T(x);
+    while (si + 1 < samples.length && samples[si + 1].at <= t) si++;
+    const s = samples[si];
+    const total = s ? s.active + s.grace : 0;
+    const fresh = s && t - s.at < 6000;
+    let y = 0, col = C.grey;
+    if (fresh && total > 0) {
+      const amp = Math.min(1, 0.45 + Math.log2(total + 1) * 0.18);
+      y = pleth(t / 2200) * amp;
+      col = s.grace > 0 || s.low > 0 ? C.amber : C.cyan;
+    }
+    pts.push({ x, y: mid - y * ch.h * 0.55 }); cols.push(col);
+  }
+  strokeRuns(pts, (i) => cols[i]);
+}
+
+function drawMarkers(g, X, t0, t1) {
+  const kinds = {
+    chaos_on: ['PLUG PULLED', C.red], chaos_off: ['PING RESTORED', C.green],
+  };
+  ctx.font = '700 10px ui-sans-serif,system-ui'; ctx.textBaseline = 'top';
+  const rowsEnd = [-Infinity, -Infinity, -Infinity]; // right edge of the last label in each row
+  for (const e of [...S.events].reverse()) {
+    const at = Date.parse(e.at);
+    if (at < t0 || at > t1) continue;
+    let label, col;
+    if (e.type === 'mode_change') {
+      const out = e.detail.to === 'OUTAGE';
+      label = out ? 'FAILOVER' : 'FAILBACK'; col = out ? C.amber : C.green;
+    } else if (kinds[e.type]) [label, col] = kinds[e.type];
+    else continue;
+    const x = Math.round(X(at)) + 0.5;
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.7; ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, g.H - g.axisH); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    const w = ctx.measureText(label).width + 10;
+    const lx = Math.min(x + 3, g.W - w - 2);
+    let row = rowsEnd.findIndex((end) => lx > end + 4);
+    if (row < 0) row = rowsEnd.length - 1;
+    rowsEnd[row] = lx + w;
+    const ly = g.ch2.top - 18 - row * 17;
+    ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.fillRect(lx, ly, w, 15);
+    ctx.strokeStyle = col; ctx.globalAlpha = .5; ctx.strokeRect(lx + .5, ly + .5, w - 1, 14); ctx.globalAlpha = 1;
+    ctx.fillStyle = col; ctx.fillText(label, lx + 5, ly + 2);
+  }
+}
+
+function drawAxis(g, X, t1) {
+  const y = g.H - g.axisH;
+  ctx.fillStyle = '#050a0f'; ctx.fillRect(0, y, g.W, g.axisH);
+  ctx.strokeStyle = '#17212c'; ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(g.W, y + 0.5); ctx.stroke();
+  const step = windowMs <= 30000 ? 5000 : windowMs <= 120000 ? 10000 : 30000;
+  ctx.font = '11px ui-monospace,Menlo,monospace'; ctx.fillStyle = '#5c6b7a'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  for (let a = 0; a <= windowMs; a += step) {
+    const x = X(t1 - a);
+    ctx.fillText(a === 0 ? 'now' : `-${a / 1000}s`, Math.max(14, Math.min(g.W - 16, x)), y + g.axisH / 2);
+  }
+  ctx.textAlign = 'left';
+}
+
+function drawHover(g, X, T) {
+  const tip = $('tip');
+  if (!hover || !S) { tip.style.display = 'none'; return; }
+  const { W, ch1, ch2 } = g;
+  const x = hover.x; const t = T(x);
+  ctx.strokeStyle = 'rgba(219,228,236,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, g.H - g.axisH); ctx.stroke();
+  let html = `<div class="mono" style="color:#7a8897">${new Date(t).toLocaleTimeString()}</div>`;
+  if (hover.y < ch2.top - 6) {
+    const probes = probesAsc();
+    let best = null, bd = Infinity;
+    for (const p of probes) { const d = Math.abs(X(p.at + p.ms) - x); if (d < bd) { bd = d; best = p; } }
+    if (best && bd < Math.max(14, ((S.config.probeMs / windowMs) * W) / 2)) {
+      const col = !best.ok ? C.red : best.ms > SLOW_MS ? C.amber : C.green;
+      html += `<div><b style="color:${col}">${best.ok ? 'Health check OK' : 'Health check FAILED'}</b></div>`;
+      html += `<div>${best.ok ? `${best.ms} ms response` : esc(best.detail)}</div>`;
+      html += `<div style="color:#7a8897">Sign-in mode: ${best.mode || '—'}</div>`;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(best.at + best.ms), ch1.top + ch1.h * 0.62 - (best.ok ? ch1.h * 0.5 * Math.max(0.35, Math.min(1, 1 - (best.ms - 60) / 1600)) : 0), 4, 0, Math.PI * 2); ctx.fill();
+    } else html += '<div style="color:#7a8897">No health check here</div>';
+  } else {
+    const s = customersAsc().filter((p) => p.at <= t).pop();
+    if (s && t - s.at < 6000) {
+      html += `<div><b style="color:${s.grace || s.low ? C.amber : C.cyan}">${s.active + s.grace} customers signed in</b></div>`;
+      html += `<div>${s.grace} kept alive by Lifeline · ${s.low} on backup sign-in</div>`;
+    } else html += '<div style="color:#7a8897">No data from apps</div>';
+  }
+  tip.innerHTML = html;
+  tip.style.display = 'block';
+  const left = x + 14 + tip.offsetWidth > W ? x - tip.offsetWidth - 14 : x + 14;
+  tip.style.left = `${left}px`; tip.style.top = `${Math.min(hover.y + 12, g.H - tip.offsetHeight - 26)}px`;
+}
+
+$('strip').addEventListener('mousemove', (e) => { const r = cv.getBoundingClientRect(); hover = { x: e.clientX - r.left, y: e.clientY - r.top }; });
+$('strip').addEventListener('mouseleave', () => { hover = null; });
+requestAnimationFrame(draw);
+
+// ------------------------------------------------------------------ controls
+function setFrozen(on) { frozenAt = on ? serverNow() : null; $('pauseBtn').classList.toggle('on', on); $('pauseBtn').textContent = on ? 'Resume' : 'Freeze'; }
+$('pauseBtn').onclick = () => setFrozen(!frozenAt);
+addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); setFrozen(!frozenAt); } });
+$('soundBtn').onclick = () => { sound = !sound; $('soundBtn').classList.toggle('on', sound); $('soundBtn').textContent = sound ? 'Sound on' : 'Sound off'; if (sound) tone(980, 80); };
+document.querySelectorAll('#winSeg button').forEach((b) => b.onclick = () => {
+  windowMs = +b.dataset.w; document.querySelectorAll('#winSeg button').forEach((x) => x.classList.toggle('on', x === b));
+});
+async function post(u, b) { await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }); poll(); }
+$('chaosBtn').onclick = () => post('/api/chaos', { down: !S.chaos });
+$('autoSw').onclick = () => post('/api/failover-policy', { policy: S.failoverPolicy === 'automatic' ? 'approval' : 'automatic' });
+$('approveBtn').onclick = () => post('/api/failover/approve');
+$('ovr').onchange = (e) => post('/api/override', { mode: e.target.value });
+$('syncBtn').onclick = () => post('/api/sync');
+
+// ------------------------------------------------------------------ live tab icon + title
+const fav = document.createElement('canvas'); fav.width = fav.height = 64;
+const fctx = fav.getContext('2d');
+let favPulse = 0;
+function drawFavicon() {
+  const down = !S || S.mode === 'OUTAGE' || (S.probes[0] && !S.probes[0].ok);
+  const col = down ? C.red : (S.probes[0]?.ms > SLOW_MS ? C.amber : C.green);
+  const glow = Math.max(0, 1 - (Date.now() - favPulse) / 700);
+  fctx.clearRect(0, 0, 64, 64);
+  fctx.fillStyle = down ? '#2a0709' : '#06170e';
+  fctx.beginPath(); fctx.roundRect(0, 0, 64, 64, 14); fctx.fill();
+  fctx.strokeStyle = col; fctx.lineWidth = 6 + glow * 2; fctx.lineCap = 'round'; fctx.lineJoin = 'round';
+  fctx.shadowColor = col; fctx.shadowBlur = 6 + glow * 10;
+  fctx.beginPath();
+  if (down && Math.floor(Date.now() / 600) % 2 === 0) { fctx.moveTo(6, 34); fctx.lineTo(58, 34); }
+  else if (down) { fctx.moveTo(6, 34); fctx.lineTo(58, 34); fctx.globalAlpha = 0.35; }
+  else { fctx.moveTo(5, 35); fctx.lineTo(19, 35); fctx.lineTo(25, 20); fctx.lineTo(33, 48); fctx.lineTo(40, 26); fctx.lineTo(44, 35); fctx.lineTo(59, 35); }
+  fctx.stroke(); fctx.globalAlpha = 1; fctx.shadowBlur = 0;
+  $('favicon').href = fav.toDataURL('image/png');
+}
+setInterval(drawFavicon, 300);
+function updateTitle() {
+  if (!S) return;
+  const p = S.probes[0];
+  document.title = S.mode === 'OUTAGE'
+    ? `● OUTAGE · ${S.primary.label} down · Lifeline`
+    : `${p && p.ok ? p.ms + ' ms' : '…'} · ${S.primary.label} healthy · Lifeline`;
+}
+
+// ------------------------------------------------------------------ side panels
+const fmtAge = (ms) => ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
+function renderPanels() {
+  const s = S; const out = s.mode === 'OUTAGE';
+  $('monitor').classList.toggle('alarm', out);
+  updateTitle();
+  $('hStatus').classList.toggle('bad', out);
+  $('hStatusText').textContent = out ? `OUTAGE · customers on Lifeline` : `${s.primary.label} healthy`;
+  $('mTitle').textContent = `Primary IdP · ${s.primary.label}`;
+  $('mSub').textContent = `checks every ${s.config.probeMs / 1000}s · ${s.failoverPolicy === 'automatic' ? 'fails over automatically' : 'asks before failing over'} after ${s.config.failThreshold} misses`;
+
+  const auto = s.failoverPolicy === 'automatic';
+  const pend = !!s.pendingFailover && !out;
+  $('autoSw').setAttribute('aria-checked', String(auto));
+  $('autoDesc').textContent = auto
+    ? `Switches to backup servers by itself after ${s.config.failThreshold} failed checks. No approval needed.`
+    : 'Tech team approves each switch to the backup servers.';
+  $('approve').hidden = !pend;
+  $('monitor').classList.toggle('pending', pend);
+  if (pend) $('apSub').textContent = `${s.pendingFailover.reason}. Customers are still on ${s.primary.label}; waiting ${fmtAge(serverNow() - s.pendingFailover.since)} for approval.`;
+  $('vMode').textContent = pend ? 'PENDING' : s.mode; $('vMode').style.color = out ? C.red : pend ? C.amber : C.green;
+  $('vMode').classList.toggle('blink', out || pend);
+  if (pend) $('sMode').textContent = 'Outage detected · waiting for approval'; else $('sMode').textContent = out ? 'Sign-ins → backup IdP' + (s.lastDetectionMs ? ` · detected in ${(s.lastDetectionMs / 1000).toFixed(1)}s` : '') : `Sign-ins → ${s.primary.label}` + (s.override ? ' (override)' : '');
+  const changeAt = s.outageStartedAt || (s.events.find((e) => e.type === 'mode_change') ? Date.parse(s.events.find((e) => e.type === 'mode_change').at) : null);
+  $('modeAge').textContent = changeAt ? fmtAge(serverNow() - changeAt) : '';
+
+  const win = s.probes.filter((p) => p.at > serverNow() - windowMs);
+  const okP = win.filter((p) => p.ok);
+  const last = s.probes[0];
+  if (last && last.ok) { $('vLat').textContent = last.ms; $('vLat').style.color = last.ms > SLOW_MS ? C.amber : C.green; }
+  else { $('vLat').textContent = '- - -'; $('vLat').style.color = C.red; }
+  const sorted = okP.map((p) => p.ms).sort((a, b) => a - b);
+  $('sLat').textContent = sorted.length ? `avg ${Math.round(sorted.reduce((a, b) => a + b, 0) / sorted.length)} · p95 ${sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))]}` : (last ? esc(last.detail) : '');
+
+  const up = win.length ? (okP.length / win.length) * 100 : 100;
+  $('vUp').innerHTML = `${up.toFixed(up === 100 ? 0 : 1)}<small>%</small>`;
+  $('vUp').style.color = up >= 99 ? C.green : up >= 90 ? C.amber : C.red;
+  $('upWin').textContent = `last ${windowMs / 1000 >= 60 ? windowMs / 60000 + 'm' : windowMs / 1000 + 's'}`;
+  $('sUp').textContent = `${s.consecutiveFails} miss${s.consecutiveFails === 1 ? '' : 'es'} in a row` + (out && s.healthySince ? ` · failback in ${Math.max(0, Math.round((s.config.failbackStableMs - (serverNow() - s.healthySince)) / 1000))}s` : '');
+
+  const c = customersAsc().pop();
+  if (c && serverNow() - c.at < 6000) {
+    $('vCust').textContent = c.active + c.grace;
+    $('vCust').style.color = c.grace || c.low ? C.amber : C.cyan;
+    $('sCust').textContent = `${c.grace} kept alive · ${c.low} on backup sign-in`;
+  } else { $('vCust').textContent = '—'; $('vCust').style.color = C.grey; $('sCust').textContent = 'no app heartbeat'; }
+
+  $('chaosBtn').textContent = s.chaos ? 'Restore Ping' : 'Pull the plug on Ping';
+  $('chaosBtn').classList.toggle('restore', s.chaos);
+  $('ovr').value = s.override || 'AUTO';
+  $('syncInfo').textContent = s.lastSync ? `${s.lastSync.count} customers synced to backup at ${new Date(s.lastSync.at).toLocaleTimeString()}` : 'Not synced yet';
+
+  const st = s.stats;
+  $('sGrace').textContent = st.grace_started || 0;
+  $('sBackup').textContent = st.continuity_login || 0;
+  $('sBlocked').textContent = st.otp_sent || 0;
+  $('sSignup').textContent = st.otp_refused || 0;
+  $('inboxLink').href = `${s.urls.backup}/outbox`;
+  $('inboxLink').style.display = DIR && DIR.notifications && DIR.notifications.mode === 'log' ? '' : 'none';
+  $('appLinks').innerHTML = (s.apps || []).map((a) => `<a href="${esc(a.url)}" style="margin-right:16px" title="${a.online ? 'running' : 'not reporting'}"><span style="color:${a.online ? C.green : C.grey}">●</span> ${esc(a.label)} ↗</a>`).join('');
+
+  const tone = { mode_change: (d) => d.to === 'OUTAGE' ? 'red' : 'green', chaos_on: () => 'red', chaos_off: () => 'green', grace_started: () => 'amber', grace_recovered: () => 'green', sensitive_blocked: () => 'amber', order_blocked: () => 'amber', continuity_login: () => 'amber', reconciled: () => 'green', session_revoked: () => 'red', failover_pending: () => 'amber', failover_cancelled: () => 'green', failover_policy: () => 'amber', access_denied: () => 'red', otp_refused: () => 'amber', otp_send_failed: () => 'red', otp_locked: () => 'red', otp_sent: () => 'green' };
+  $('log').innerHTML = s.events.slice(0, 30).map((e) => `<tr><td class="mono muted">${new Date(e.at).toLocaleTimeString()}</td><td class="muted">${esc(e.source)}</td><td><span class="ev ${tone[e.type] ? tone[e.type](e.detail || {}) : ''}">${esc(e.type)}</span></td><td class="muted">${esc(Object.entries(e.detail || {}).map(([k, v]) => `${k}: ${v}`).join(' · '))}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

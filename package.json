@@ -1,0 +1,18 @@
+{
+  "name": "lifeline",
+  "version": "0.1.0",
+  "description": "Identity continuity for PingOne: keep customers signed in when the primary IdP is down",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node start.js",
+    "test": "node test/notify-test.js && node test/smtp-test.js && node test/e2e.js",
+    "pingone:setup": "node scripts/pingone-setup.js",
+    "pingone:check": "node scripts/pingone-check.js",
+    "demo:offline": "PRIMARY=mock node start.js",
+    "mail:test": "node scripts/mail-test.js"
+  }
+}
